@@ -1,0 +1,12 @@
+{
+  "name": "antigravity-whale-widget",
+  "displayName": "小鲸鱼额度挂件",
+  "version": "1.0.0",
+  "description": "移植自 DeepSeek-Balance-Whale-Widget 的 Antigravity 小鲸鱼额度挂件：实时盯紧剩余 5 小时额度、5 小时重置倒计时与剩余周额度，支持 QQ 弹弹按压、音效、拖拽吸附、左吸附翻转与数字滚动动画。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开小鲸鱼额度挂件",
+    "查看我当前的 5 小时剩余额度和重置时间",
+    "把我的剩余周额度校准为 80%"
+  ]
+}

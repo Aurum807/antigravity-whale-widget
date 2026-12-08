@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>小鲸鱼额度挂件</title>
+<style>
+  :root {
+    --bg-primary: var(--color-background-primary, #f6f8fc);
+    --bg-secondary: var(--color-background-secondary, #ffffff);
+    --bg-tertiary: var(--color-background-tertiary, #eaf0fb);
+    --text-primary: var(--color-text-primary, #1f2a44);
+    --text-secondary: var(--color-text-secondary, #5a6b8c);
+    --border-primary: var(--color-border-primary, rgba(32, 49, 112, 0.16));
+    --whale-stroke: #203170;
+    --whale-text: #536ba9;
+    --whale-hint: #8ca0d0;
+    --accent: #3b63d6;
+    --accent-ok: #16a34a;
+    --accent-warn: #d97706;
+    --accent-danger: #dc2626;
+    --font-main: var(--font-sans, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 390px;
+    overflow: hidden;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: var(--font-main);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .app-shell {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 390px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Top compact bar */
+  .topbar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border-primary);
+    background: var(--bg-secondary);
+    z-index: 20;
+  }
+
+  .pool-tabs {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .pool-tabs::-webkit-scrollbar { display: none; }
+
+  .pool-pill {
+    border: 1px solid var(--border-primary);
+    background: transparent;
+    color: var(--text-secondary);
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.16s ease;
+  }
+  .pool-pill:hover {
+    border-color: var(--accent);
+    color: var(--text-primary);
+  }
+  .pool-pill.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    border: 1px solid var(--border-primary);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    cursor: pointer;
+    transition: transform 0.14s ease, background 0.14s ease;
+  }
+  .icon-btn:hover {
+    background: var(--bg-tertiary);
+  }
+  .icon-btn:active {
+    transform: scale(0.92);
+  }
+  .icon-btn.spinning {
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  /* Main interactive playground */
+  .stage {
+    position: relative;
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 260px;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 82% 85%, rgba(83, 107, 169, 0.10), transparent 46%),
+      radial-gradient(circle at 18% 20%, rgba(59, 99, 214, 0.06), transparent 42%),
+      var(--bg-primary);
+  }
+
+  .stage-hint {
+    position: absolute;
+    left: 12px;
+    top: 10px;
+    font-size: 11px;
+    color: var(--text-secondary);
+    opacity: 0.78;
+    pointer-events: none;
+    line-height: 1.5;
+  }
+
+  .status-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent-ok);
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+  .status-dot.stale { background: var(--accent-warn); }
+  .status-dot.err { background: var(--accent-danger); }
+
+  /* Whale Widget Root — faithful to DSH Whale Widget */
+  .whale-root {
+    position: absolute;
+    --whale-scale: 1;
+    --whale-base: calc(220px * var(--whale-scale));
+    --u: calc(var(--whale-base) / 1026);
+    width: var(--whale-base);
+    height: var(--whale-base);
+    z-index: 10;
+    transition: left 0.22s cubic-bezier(0.22, 1, 0.36, 1), top 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.3s ease;
+    touch-action: none;
+  }
+  .whale-root.is-dragging {
+    transition: none;
+  }
+  .whale-root.is-left {
+    transform: scaleX(-1);
+  }
+
+  .whale-body {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 100%;
+    transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .whale-body.is-pressed {
+    transform: scaleX(1.12) scaleY(0.84);
+    transition: transform 0.08s ease-out;
+  }
+
+  .whale-img {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 59.45%;
+    height: 59.45%;
+    object-fit: contain;
+    object-position: right bottom;
+    cursor: grab;
+    -webkit-user-drag: none;
+    filter: drop-shadow(0 4px 10px rgba(32, 49, 112, 0.18));
+  }
+  .whale-root.is-dragging .whale-img {
+    cursor: grabbing;
+  }
+
+  /* Authentic cloud speech bubble */
+  .whale-pop {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    aspect-ratio: 1026 / 700;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .whale-pop svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .whale-pop .bshape,
+  .whale-pop .b1,
+  .whale-pop .b2 {
+    opacity: 0;
+    transform: scale(0.7);
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .whale-pop.is-open .bshape,
+  .whale-pop.is-open .b1,
+  .whale-pop.is-open .b2 {
+    opacity: 1;
+    transform: none;
+  }
+  .whale-pop.is-open .b2 { transition-delay: 0s; }
+  .whale-pop.is-open .b1 { transition-delay: 0.1s; }
+  .whale-pop.is-open .bshape { transition-delay: 0.2s; }
+  .whale-pop .bshape { transition-delay: 0.08s; }
+  .whale-pop .b1 { transition-delay: 0.16s; }
+  .whale-pop .b2 { transition-delay: 0.24s; }
+
+  .whale-pop.is-open .bshape {
+    pointer-events: visiblePainted;
+    cursor: pointer;
+  }
+
+  .bubble-content {
+    position: absolute;
+    left: 44.25%;
+    top: 35.5%;
+    width: 66%;
+    height: 62%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--whale-text);
+    line-height: 1.12;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease, transform 0.3s ease;
+  }
+  .whale-pop.is-open .bubble-content {
+    opacity: 1;
+    transition: opacity 0.18s ease 0.26s, transform 0.3s ease;
+  }
+  .whale-root.is-left .bubble-content {
+    transform: translate(-50%, -50%) scaleX(-1);
+  }
+
+  .b-label {
+    font-size: calc(var(--u) * 56);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #536ba9;
+  }
+  .b-main {
+    font-size: calc(var(--u) * 124);
+    font-weight: 800;
+    line-height: 1.05;
+    margin: calc(var(--u) * 6) 0 calc(var(--u) * 4);
+    color: #203170;
+    display: inline-flex;
+    align-items: baseline;
+  }
+  .b-main.warn { color: #d97706; }
+  .b-main.danger { color: #dc2626; }
+
+  .b-reset {
+    font-size: calc(var(--u) * 50);
+    font-weight: 700;
+    color: #3b63d6;
+    white-space: nowrap;
+  }
+  .b-weekly {
+    font-size: calc(var(--u) * 48);
+    font-weight: 600;
+    color: #6b7fa8;
+    margin-top: calc(var(--u) * 6);
+    white-space: nowrap;
+  }
+
+  .b-quote {
+    font-size: calc(var(--u) * 62);
+    font-weight: 700;
+    color: #203170;
+    line-height: 1.25;
+    padding: 0 6%;
+  }
+  .b-gif {
+    max-width: calc(var(--u) * 320);
+    max-height: calc(var(--u) * 260);
+    border-radius: 8px;
+    object-fit: contain;
+    margin-bottom: calc(var(--u) * 8);
+  }
+
+  /* Rolling odometer digits */
+  .roll-num {
+    display: inline-flex;
+    align-items: baseline;
+    font-variant-numeric: tabular-nums;
+  }
+  .roll-slot {
+    display: inline-block;
+    overflow: hidden;
+    height: 1.08em;
+    line-height: 1.08em;
+    vertical-align: bottom;
+  }
+  .roll-col {
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .roll-col span {
+    height: 1.08em;
+    line-height: 1.08em;
+    text-align: center;
+  }
+  .roll-char {
+    display: inline-block;
+  }
+
+  /* Bottom compact metric strip */
+  .metrics-bar {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 8px 12px 6px;
+    border-top: 1px solid var(--border-primary);
+    background: var(--bg-secondary);
+    z-index: 20;
+  }
+  .token-strip {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 12px 8px;
+    background: var(--bg-secondary);
+    font-size: 11px;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .token-strip strong {
+    color: var(--text-primary);
+  }
+
+  .metric-card {
+    background: var(--bg-primary);
+    border: 1px solid var(--border-primary);
+    border-radius: 10px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .metric-card.clickable {
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+  }
+  .metric-card.clickable:hover {
+    border-color: var(--accent);
+  }
+
+  .metric-title {
+    font-size: 10.5px;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .metric-val {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .metric-sub {
+    font-size: 10px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .bar-track {
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(83, 107, 169, 0.16);
+    overflow: hidden;
+    margin-top: 1px;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #4f7cff, #3b63d6);
+    transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .bar-fill.warn { background: linear-gradient(90deg, #f59e0b, #d97706); }
+  .bar-fill.danger { background: linear-gradient(90deg, #ef4444, #dc2626); }
+
+  .tag {
+    font-size: 9.5px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: rgba(59, 99, 214, 0.12);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  /* Settings Popover Drawer */
+  .drawer {
+    position: absolute;
+    top: 46px;
+    right: 10px;
+    width: min(290px, calc(100% - 20px));
+    max-height: calc(100% - 60px);
+    overflow-y: auto;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-primary);
+    border-radius: 12px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
+    padding: 12px;
+    z-index: 40;
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+  .drawer.open {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .sec {
+    padding: 8px 0;
+    border-top: 1px solid var(--border-primary);
+  }
+  .sec:first-of-type { border-top: 0; padding-top: 0; }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 6px 0;
+    font-size: 12px;
+  }
+  .row label {
+    color: var(--text-secondary);
+  }
+
+  .ctrl-input {
+    width: 78px;
+    padding: 3px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border-primary);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 12px;
+  }
+
+  .ctrl-select {
+    padding: 3px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border-primary);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 12px;
+  }
+
+  .btn-sm {
+    border: 1px solid var(--border-primary);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    border-radius: 7px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-sm:hover { background: var(--bg-tertiary); }
+  .btn-sm.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn-sm.primary:hover { filter: brightness(1.06); }
+
+  .toast {
+    position: absolute;
+    left: 50%;
+    bottom: 84px;
+    transform: translateX(-50%) translateY(8px);
+    background: rgba(32, 49, 112, 0.92);
+    color: #fff;
+    font-size: 11.5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 50;
+    white-space: nowrap;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <div class="topbar">
+    <div class="pool-tabs" id="poolTabs">
+      <button class="pool-pill active" data-pool="auto">自动</button>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="btnRefresh" title="立即刷新额度">↻</button>
+      <button class="icon-btn" id="btnSound" title="开关音效">🔊</button>
+      <button class="icon-btn" id="btnMenu" title="挂件设置与周额度校准">☰</button>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="stage-hint" id="stageHint">
+      <span class="status-dot" id="statusDot"></span><span id="statusText">连接 Antigravity 额度中…</span>
+    </div>
+
+    <div class="whale-root" id="whaleRoot">
+      <div class="whale-body" id="whaleBody">
+        <div class="whale-pop" id="whalePop">
+          <svg viewBox="0 0 1026 700" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+            <path class="bshape" fill="#FFFFFF" stroke="#203170" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"
+              d="M 827 248 A 373 232 0 1 0 81 246 A 373 232 0 0 0 301 465 A 57 32 10 0 0 413 484 A 373 232 0 0 0 827 248 Z"/>
+            <ellipse class="b1" cx="352" cy="561" rx="37.5" ry="26" fill="#FFFFFF" stroke="#203170" stroke-width="18"/>
+            <ellipse class="b2" cx="442" cy="646" rx="24.5" ry="18" fill="#FFFFFF" stroke="#203170" stroke-width="18"/>
+          </svg>
+          <div class="bubble-content" id="bubbleContent">
+            <div class="b-label" id="bLabel">5h 剩余额度</div>
+            <div class="b-main" id="bFiveH">--.-%</div>
+            <div class="b-reset" id="bReset">重置 --:--:--</div>
+            <div class="b-weekly" id="bWeekly">周余 --.-%</div>
+          </div>
+        </div>
+        <img class="whale-img" id="whaleImg" alt="额度挂件角色" draggable="false" />
+      </div>
+    </div>
+  </div>
+
+  <div class="metrics-bar">
+    <div class="metric-card">
+      <div class="metric-title"><span>剩余 5h 额度</span><span class="tag" id="mPoolTag">Auto</span></div>
+      <div class="metric-val" id="mFiveH">--.-%</div>
+      <div class="bar-track"><div class="bar-fill" id="mFiveBar" style="width:0%"></div></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-title"><span>5h 重置时间</span></div>
+      <div class="metric-val" id="mResetCountdown">--:--</div>
+      <div class="metric-sub" id="mResetClock">等待数据</div>
+    </div>
+    <div class="metric-card clickable" id="cardWeekly" title="点击校准剩余周额度">
+      <div class="metric-title"><span>剩余周额度</span><span class="tag" id="mWeekTag">估算</span></div>
+      <div class="metric-val" id="mWeekly">--.-%</div>
+      <div class="bar-track"><div class="bar-fill" id="mWeekBar" style="width:0%"></div></div>
+    </div>
+  </div>
+  <div class="token-strip" id="tokenStrip">
+    <span id="tCache">⚪ 缓存命中 --%</span>
+    <span id="tTotal">累计 -- tok</span>
+    <span id="tTurns">-- 轮 -- 步</span>
+  </div>
+
+  <div class="drawer" id="drawer">
+    <div class="drawer-head">
+      <span>✨ 挂件设置</span>
+      <button class="icon-btn" id="btnCloseDrawer" title="关闭">✕</button>
+    </div>
+
+    <div class="sec">
+      <div class="row">
+        <label for="inpScale">角色大小 (<span id="lblScale">100%</span>)</label>
+        <input id="inpScale" type="range" min="0.65" max="1.45" step="0.05" value="1" />
+      </div>
+      <div class="row">
+        <label for="chkSnap">边缘拖拽吸附</label>
+        <input id="chkSnap" type="checkbox" checked />
+      </div>
+      <div class="row">
+        <label for="chkFlip">左吸附水平翻转</label>
+        <input id="chkFlip" type="checkbox" checked />
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="row">
+        <label for="selSound">按压音效组</label>
+        <select id="selSound" class="ctrl-select">
+          <option value="duck">小黄鸭 (Ya)</option>
+          <option value="s1">音效 1 (D)</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="inpVol">音量 (<span id="lblVol">75%</span>)</label>
+        <input id="inpVol" type="range" min="0" max="1" step="0.05" value="0.75" />
+      </div>
+    </div>
+
+    <div class="sec">
+      <div style="font-size:12px;font-weight:700;margin-bottom:4px;">📅 剩余周额度校准</div>
+      <div style="font-size:11px;color:var(--text-secondary);margin-bottom:6px;line-height:1.4;">
+        本地接口若未返回真实周额度，挂件会自动累计 5h 降幅推算；也可在此校准当前真实剩余周 %。
+      </div>
+      <div class="row">
+        <label for="inpCalPct">当前剩余周额度 (%)</label>
+        <input id="inpCalPct" class="ctrl-input" type="number" min="0" max="100" step="0.1" placeholder="如 85.0" />
+      </div>
+      <div class="row">
+        <label for="inpCapWin">周预算 (等效 5h 窗口数)</label>
+        <input id="inpCapWin" class="ctrl-input" type="number" min="1" max="30" step="1" value="7" />
+      </div>
+      <div class="row" style="justify-content:flex-end;margin-top:8px;">
+        <button class="btn-sm" id="btnResetLedger">重置累计</button>
+        <button class="btn-sm primary" id="btnApplyCal">应用校准</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+window.__WHALE_ASSETS__ = __WHALE_ASSETS_JSON__;
+</script>
+<script>
+__WHALE_APP_BUNDLE__
+</script>
+</body>
+</html>

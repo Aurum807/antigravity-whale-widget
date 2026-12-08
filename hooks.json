@@ -1,0 +1,11 @@
+{
+  "antigravity-whale-token-meter": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node scripts/token-meter-hook.mjs",
+        "timeout": 5
+      }
+    ]
+  }
+}

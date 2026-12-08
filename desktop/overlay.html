@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Antigravity 悬浮额度挂件</title>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent !important;
+    user-select: none;
+    -webkit-user-select: none;
+    font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+
+  .root {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    --u: calc(min(100vw, 100vh) / 1026);
+    transition: transform 0.28s ease;
+  }
+  .root.is-left {
+    transform: scaleX(-1);
+  }
+
+  .body {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 100%;
+    transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .body.is-pressed {
+    transform: scaleX(1.12) scaleY(0.84);
+    transition: transform 0.08s ease-out;
+  }
+
+  .char-img {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 59.45%;
+    height: 59.45%;
+    object-fit: contain;
+    object-position: right bottom;
+    cursor: grab;
+    -webkit-user-drag: none;
+    filter: drop-shadow(0 4px 10px rgba(32, 49, 112, 0.26));
+  }
+  .char-img.dragging {
+    cursor: grabbing;
+  }
+
+  .pop {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    aspect-ratio: 1026 / 700;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .pop svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    filter: drop-shadow(0 4px 10px rgba(32, 49, 112, 0.16));
+  }
+  .pop .bshape,
+  .pop .b1,
+  .pop .b2 {
+    opacity: 0;
+    transform: scale(0.7);
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .pop.is-open .bshape,
+  .pop.is-open .b1,
+  .pop.is-open .b2 {
+    opacity: 1;
+    transform: none;
+  }
+  .pop.is-open .b2 { transition-delay: 0s; }
+  .pop.is-open .b1 { transition-delay: 0.1s; }
+  .pop.is-open .bshape { transition-delay: 0.2s; pointer-events: visiblePainted; cursor: pointer; }
+
+  .bubble-content {
+    position: absolute;
+    left: 44.25%;
+    top: 35.5%;
+    width: 66%;
+    height: 62%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #536ba9;
+    line-height: 1.12;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease, transform 0.28s ease;
+  }
+  .pop.is-open .bubble-content {
+    opacity: 1;
+    transition: opacity 0.18s ease 0.24s, transform 0.28s ease;
+  }
+  .root.is-left .bubble-content {
+    transform: translate(-50%, -50%) scaleX(-1);
+  }
+
+  .b-label {
+    font-size: calc(var(--u) * 56);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #536ba9;
+  }
+  .b-main {
+    font-size: calc(var(--u) * 124);
+    font-weight: 800;
+    line-height: 1.05;
+    margin: calc(var(--u) * 6) 0 calc(var(--u) * 4);
+    color: #203170;
+    display: inline-flex;
+    align-items: baseline;
+  }
+  .b-main.warn { color: #d97706; }
+  .b-main.danger { color: #dc2626; }
+  .b-reset {
+    font-size: calc(var(--u) * 50);
+    font-weight: 700;
+    color: #3b63d6;
+    white-space: nowrap;
+  }
+  .b-weekly {
+    font-size: calc(var(--u) * 48);
+    font-weight: 600;
+    color: #6b7fa8;
+    margin-top: calc(var(--u) * 6);
+    white-space: nowrap;
+  }
+  .b-turn-title {
+    font-size: calc(var(--u) * 52);
+    font-weight: 700;
+    color: #536ba9;
+    margin-bottom: calc(var(--u) * 6);
+  }
+  .b-turn-hit {
+    font-size: calc(var(--u) * 98);
+    font-weight: 800;
+    line-height: 1.08;
+    color: #16a34a;
+    white-space: nowrap;
+  }
+  .b-turn-hit.mid { color: #d97706; }
+  .b-turn-hit.low { color: #dc2626; }
+  .b-turn-hit.cold { color: #64748b; }
+  .b-turn-line {
+    font-size: calc(var(--u) * 50);
+    font-weight: 700;
+    color: #203170;
+    margin-top: calc(var(--u) * 6);
+    white-space: nowrap;
+  }
+  .b-turn-sub {
+    font-size: calc(var(--u) * 46);
+    font-weight: 600;
+    color: #6b7fa8;
+    margin-top: calc(var(--u) * 4);
+    white-space: nowrap;
+  }
+  .b-quote {
+    font-size: calc(var(--u) * 62);
+    font-weight: 700;
+    color: #203170;
+    line-height: 1.25;
+    padding: 0 6%;
+  }
+
+  /* Rolling digits */
+  .roll-num {
+    display: inline-flex;
+    align-items: baseline;
+    font-variant-numeric: tabular-nums;
+  }
+  .roll-slot {
+    display: inline-block;
+    overflow: hidden;
+    height: 1.08em;
+    line-height: 1.08em;
+    vertical-align: bottom;
+  }
+  .roll-col {
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .roll-col span {
+    height: 1.08em;
+    line-height: 1.08em;
+    text-align: center;
+  }
+  .roll-char { display: inline-block; }
+
+  /* Inline calibration mini modal */
+  .cal-modal {
+    position: fixed;
+    inset: 12px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 2px solid #203170;
+    border-radius: 14px;
+    padding: 12px;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    z-index: 99;
+    box-shadow: 0 10px 24px rgba(32, 49, 112, 0.25);
+    color: #203170;
+  }
+  .cal-modal.open { display: flex; }
+  .cal-title { font-size: 13px; font-weight: 800; }
+  .cal-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11.5px;
+  }
+  .cal-row input {
+    width: 72px;
+    padding: 3px 6px;
+    border-radius: 6px;
+    border: 1px solid rgba(32, 49, 112, 0.3);
+    font-size: 12px;
+  }
+  .cal-btns {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .cal-btns button {
+    border: 1px solid rgba(32, 49, 112, 0.3);
+    background: #f3f6ff;
+    color: #203170;
+    border-radius: 7px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .cal-btns button.primary {
+    background: #3b63d6;
+    border-color: #3b63d6;
+    color: #fff;
+  }
+</style>
+</head>
+<body>
+<div class="root" id="root">
+  <div class="body" id="body">
+    <div class="pop" id="pop">
+      <svg viewBox="0 0 1026 700" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+        <path class="bshape" id="bshape" fill="#FFFFFF" stroke="#203170" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"
+          d="M 827 248 A 373 232 0 1 0 81 246 A 373 232 0 0 0 301 465 A 57 32 10 0 0 413 484 A 373 232 0 0 0 827 248 Z"/>
+        <ellipse class="b1" cx="352" cy="561" rx="37.5" ry="26" fill="#FFFFFF" stroke="#203170" stroke-width="18"/>
+        <ellipse class="b2" cx="442" cy="646" rx="24.5" ry="18" fill="#FFFFFF" stroke="#203170" stroke-width="18"/>
+      </svg>
+      <div class="bubble-content" id="bubbleContent">
+        <div class="b-label" id="bLabel">5h 剩余额度</div>
+        <div class="b-main" id="bFiveH">--.-%</div>
+        <div class="b-reset" id="bReset">重置 --:--:--</div>
+        <div class="b-weekly" id="bWeekly">周余 --.-%</div>
+      </div>
+    </div>
+    <img class="char-img" id="charImg" alt="角色" draggable="false" />
+  </div>
+</div>
+
+<div class="cal-modal" id="calModal">
+  <div class="cal-title">📅 校准剩余周额度</div>
+  <div class="cal-row">
+    <label for="calPct">当前剩余周额度 (%)</label>
+    <input id="calPct" type="number" min="0" max="100" step="0.1" placeholder="如 85.0" />
+  </div>
+  <div class="cal-row">
+    <label for="calCap">周预算 (等效 5h 数)</label>
+    <input id="calCap" type="number" min="1" max="30" step="1" value="7" />
+  </div>
+  <div class="cal-btns">
+    <button id="calCancel">取消</button>
+    <button class="primary" id="calSave">保存</button>
+  </div>
+</div>
+
+<script>
+const api = window.whaleDesktop;
+const $ = (id) => document.getElementById(id);
+const elRoot = $('root');
+const elBody = $('body');
+const elPop = $('pop');
+const elBShape = $('bshape');
+const elBubbleContent = $('bubbleContent');
+const elChar = $('charImg');
+const elCalModal = $('calModal');
+const elCalPct = $('calPct');
+const elCalCap = $('calCap');
+
+const QUOTES = [
+  '盯着额度呢，别摸鱼啦～',
+  'QQ 弹弹！右键可以设置和校准哦 ✨',
+  '拖我去屏幕左边会转身给你看！',
+  '记得留意 5h 重置和周额度余额呀～',
+];
+
+let ASSETS = {};
+let SNAP = null;
+let TURN_END_METRICS = null;
+let bubbleState = 'closed'; // 'closed' | 'quota' | 'quote' | 'turnEnd'
+let quoteIdx = 0;
+let autoCollapseTimer = null;
+
+function armAutoCollapse(overrideSec = null) {
+  if (autoCollapseTimer) {
+    clearTimeout(autoCollapseTimer);
+    autoCollapseTimer = null;
+  }
+  if (bubbleState === 'closed') return;
+  const sec = overrideSec !== null ? overrideSec : (SNAP?.settings?.autoCollapseSec ?? 10);
+  if (sec > 0) {
+    autoCollapseTimer = setTimeout(() => {
+      autoCollapseTimer = null;
+      setBubbleState('closed');
+    }, sec * 1000);
+  }
+}
+
+function setBubbleState(next, overrideSec = null) {
+  bubbleState = next;
+  elPop.classList.toggle('is-open', next !== 'closed');
+  if (next === 'closed') {
+    if (autoCollapseTimer) { clearTimeout(autoCollapseTimer); autoCollapseTimer = null; }
+  } else {
+    render();
+    armAutoCollapse(overrideSec);
+  }
+}
+
+// ===== Web Audio =====
+let audioCtx = null;
+const audioBuffers = {};
+function getAudioCtx() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC({ latencyHint: 'interactive' });
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+function dataUriToAb(uri) {
+  const b64 = uri.slice(uri.indexOf(',') + 1);
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+async function warmAudio() {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  for (const k of ['ya1', 'ya2', 'd1', 'd2']) {
+    if (audioBuffers[k] || !ASSETS[k]) continue;
+    try { audioBuffers[k] = await ctx.decodeAudioData(dataUriToAb(ASSETS[k])); } catch {}
+  }
+}
+function playSound(phase) {
+  const s = SNAP?.settings;
+  if (s && s.soundOn === false) return;
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  const key = s?.soundSet === 's1'
+    ? (phase === 'down' ? 'd1' : 'd2')
+    : (phase === 'down' ? 'ya1' : 'ya2');
+  const buf = audioBuffers[key];
+  if (!buf) { warmAudio(); return; }
+  try {
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const gain = ctx.createGain();
+    gain.gain.value = Math.max(0, Math.min(1, s?.volume ?? 0.75));
+    src.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(0);
+  } catch {}
+}
+
+// ===== Rolling Digits =====
+function renderRollingNumber(container, text) {
+  const prev = container.dataset.rollText || '';
+  if (prev === text && container.children.length > 0) return;
+  const chars = Array.from(text);
+  const prevChars = Array.from(prev);
+  const canReuse = prevChars.length === chars.length && container.children.length === chars.length;
+
+  if (!canReuse) {
+    container.innerHTML = '';
+    container.classList.add('roll-num');
+    chars.forEach((ch) => {
+      if (ch >= '0' && ch <= '9') {
+        const slot = document.createElement('span');
+        slot.className = 'roll-slot';
+        const col = document.createElement('span');
+        col.className = 'roll-col';
+        for (let d = 0; d <= 9; d++) {
+          const sp = document.createElement('span');
+          sp.textContent = String(d);
+          col.appendChild(sp);
+        }
+        col.style.transform = `translateY(-${Number(ch) * 1.08}em)`;
+        slot.appendChild(col);
+        container.appendChild(slot);
+      } else {
+        const sp = document.createElement('span');
+        sp.className = 'roll-char';
+        sp.textContent = ch;
+        container.appendChild(sp);
+      }
+    });
+  } else {
+    chars.forEach((ch, idx) => {
+      const node = container.children[idx];
+      if (ch >= '0' && ch <= '9' && node.classList.contains('roll-slot')) {
+        node.firstElementChild.style.transform = `translateY(-${Number(ch) * 1.08}em)`;
+      } else if (node.textContent !== ch) {
+        node.textContent = ch;
+      }
+    });
+  }
+  container.dataset.rollText = text;
+}
+
+function formatCountdown(iso) {
+  if (!iso) return '--:--:--';
+  const target = Date.parse(iso);
+  if (!Number.isFinite(target)) return '--:--:--';
+  const diff = target - Date.now();
+  if (diff <= 0) return '即将重置';
+  const sec = Math.floor(diff / 1000);
+  const days = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  if (days > 0) return `${days}d ${h}h ${m}m`;
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${h}h ${pad(m)}m ${pad(s)}s`;
+}
+
+function render() {
+  if (!SNAP) return;
+  const s = SNAP.settings || {};
+  const flip = Boolean(s.flipOnLeft) && s.side === 'left';
+  elRoot.classList.toggle('is-left', flip);
+
+  if (bubbleState === 'closed') return;
+
+  if (bubbleState === 'turnEnd') {
+    const tm = TURN_END_METRICS || SNAP.tokenMetrics;
+    if (!tm) { setBubbleState('closed'); return; }
+    const rate = Number(tm.cacheHitRate || 0);
+    const cls = tm.cacheReadTokens === 0 ? 'cold' : rate >= 85 ? '' : rate >= 50 ? 'mid' : 'low';
+    elBubbleContent.innerHTML = `
+      <div class="b-turn-title">${tm.badge || '🟢'} 缓存命中</div>
+      <div class="b-turn-hit ${cls}">${rate.toFixed(1)}%</div>
+      <div class="b-turn-line">累计 ${tm.totalTokensText || '0'} tok</div>
+      <div class="b-turn-sub">${tm.turns} 轮 · ${tm.steps} 步</div>
+    `;
+    return;
+  }
+
+  if (bubbleState === 'quote') {
+    elBubbleContent.innerHTML = `<div class="b-quote">${QUOTES[quoteIdx % QUOTES.length]}</div>`;
+    return;
+  }
+
+  if (!$('bFiveH')) {
+    elBubbleContent.innerHTML = `
+      <div class="b-label" id="bLabel">5h 剩余额度</div>
+      <div class="b-main" id="bFiveH">--.-%</div>
+      <div class="b-reset" id="bReset">重置 --:--:--</div>
+      <div class="b-weekly" id="bWeekly">周余 --.-%</div>
+    `;
+  }
+
+  const pool = SNAP.activePool;
+  const resetExpired = Boolean(pool?.resetExpired) || (pool?.resetTime && Date.now() >= Date.parse(pool.resetTime));
+  const fiveH = resetExpired ? 100.0 : pool?.remainingPct;
+  const bFiveH = $('bFiveH');
+  bFiveH.classList.remove('warn', 'danger');
+  if (typeof fiveH === 'number') {
+    if (fiveH < 20) bFiveH.classList.add('danger');
+    else if (fiveH < 50) bFiveH.classList.add('warn');
+  }
+  renderRollingNumber(bFiveH, typeof fiveH === 'number' ? `${fiveH.toFixed(1)}%` : '--.-%');
+  $('bReset').textContent = resetExpired ? '5h 额度已重置 ✨' : `重置 ${formatCountdown(pool?.resetTime)}`;
+
+  const wk = SNAP.weekly;
+  const wkTag = wk?.source === 'api' || wk?.source === 'api_cooldown' ? '' : wk?.source === 'calibrated' ? '·校' : '·估';
+  $('bWeekly').textContent = typeof wk?.remainingPct === 'number'
+    ? `周余 ${wk.remainingPct.toFixed(1)}%${wkTag}`
+    : '周余 --.-%';
+}
+
+// ===== Click-through hit detection =====
+let lastIgnore = true;
+function updateHitTest(e) {
+  if (dragging || elCalModal.classList.contains('open')) {
+    if (lastIgnore) { lastIgnore = false; api.setIgnoreMouse(false); }
+    return;
+  }
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const bubbleInteractive = bubbleState !== 'closed' && el === elBShape;
+  const interactive = el === elChar || bubbleInteractive || (el && el.closest && el.closest('#calModal'));
+  const shouldIgnore = !interactive;
+  if (shouldIgnore !== lastIgnore) {
+    lastIgnore = shouldIgnore;
+    api.setIgnoreMouse(shouldIgnore);
+  }
+}
+window.addEventListener('pointermove', updateHitTest);
+window.addEventListener('pointerleave', () => {
+  if (!dragging && !elCalModal.classList.contains('open')) {
+    lastIgnore = true;
+    api.setIgnoreMouse(true);
+  }
+});
+
+// ===== Drag & Q-Bounce =====
+let dragging = false;
+let moved = false;
+let startScreenX = 0;
+let startScreenY = 0;
+let winStartX = 0;
+let winStartY = 0;
+
+elChar.addEventListener('pointerdown', async (e) => {
+  if (e.button === 2) return;
+  e.preventDefault();
+  warmAudio();
+  playSound('down');
+  elBody.classList.add('is-pressed');
+  elChar.classList.add('dragging');
+  lastIgnore = false;
+  api.setIgnoreMouse(false);
+
+  dragging = true;
+  moved = false;
+  startScreenX = e.screenX;
+  startScreenY = e.screenY;
+  const b = await api.getBounds();
+  if (b) { winStartX = b.x; winStartY = b.y; }
+  try { elChar.setPointerCapture(e.pointerId); } catch {}
+});
+
+elChar.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const dx = e.screenX - startScreenX;
+  const dy = e.screenY - startScreenY;
+  if (!moved && Math.hypot(dx, dy) > 4) moved = true;
+  if (!moved) return;
+  api.moveWindow(winStartX + dx, winStartY + dy);
+});
+
+function endDrag(e) {
+  if (!dragging) return;
+  dragging = false;
+  elBody.classList.remove('is-pressed');
+  elChar.classList.remove('dragging');
+  playSound('up');
+  try { elChar.releasePointerCapture(e.pointerId); } catch {}
+
+  if (moved) {
+    const dx = e.screenX - startScreenX;
+    const dy = e.screenY - startScreenY;
+    api.finishDrag(winStartX + dx, winStartY + dy);
+  } else {
+    // Original DSH click sequence:
+    // closed -> 1st click: quota -> 2nd click: quote text -> 3rd click: collapse
+    if (bubbleState === 'closed') {
+      setBubbleState('quota');
+    } else if (bubbleState === 'quota') {
+      quoteIdx = (quoteIdx + 1) % QUOTES.length;
+      setBubbleState('quote');
+    } else {
+      setBubbleState('closed');
+    }
+  }
+}
+elChar.addEventListener('pointerup', endDrag);
+elChar.addEventListener('pointercancel', endDrag);
+
+elBShape.addEventListener('click', () => {
+  if (bubbleState === 'quota') {
+    quoteIdx = (quoteIdx + 1) % QUOTES.length;
+    setBubbleState('quote');
+  } else if (bubbleState === 'quote') {
+    setBubbleState('closed');
+  }
+});
+
+// Right click opens native context menu
+window.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  api.openContextMenu();
+});
+
+// Calibration modal
+api.onOpenCalibrate(() => {
+  elCalCap.value = String(SNAP?.settings?.weeklyCapWindows || 7);
+  elCalPct.value = '';
+  elCalModal.classList.add('open');
+  lastIgnore = false;
+  api.setIgnoreMouse(false);
+  elCalPct.focus();
+});
+
+$('calCancel').addEventListener('click', () => {
+  elCalModal.classList.remove('open');
+});
+$('calSave').addEventListener('click', async () => {
+  const args = {};
+  const pctStr = elCalPct.value.trim();
+  if (pctStr !== '') {
+    const v = Number(pctStr);
+    if (Number.isFinite(v) && v >= 0 && v <= 100) args.remainingPct = v;
+  }
+  const cap = Number(elCalCap.value);
+  if (Number.isFinite(cap) && cap >= 1 && cap <= 30) args.weeklyCapWindows = cap;
+  SNAP = await api.calibrateWeekly(args);
+  elCalModal.classList.remove('open');
+  setBubbleState('quota');
+});
+
+// Live countdown ticker (also auto-switches to 100% when 5h reset time elapses)
+let lastResetExpired = false;
+setInterval(() => {
+  if (!SNAP || bubbleState !== 'quota') return;
+  const pool = SNAP.activePool;
+  const expired = Boolean(pool?.resetExpired) || (pool?.resetTime && Date.now() >= Date.parse(pool.resetTime));
+  if (expired !== lastResetExpired) {
+    lastResetExpired = expired;
+    render();
+    if (expired) api.getSnapshot().then((s) => { if (s) { SNAP = s; render(); } }).catch(() => {});
+  } else if ($('bReset')) {
+    $('bReset').textContent = expired ? '5h 额度已重置 ✨' : `重置 ${formatCountdown(pool?.resetTime)}`;
+  }
+}, 1000);
+
+api.onSnapshot((snap) => {
+  SNAP = snap;
+  render();
+});
+
+api.onTurnEndPop((tm) => {
+  if (!tm) return;
+  TURN_END_METRICS = tm;
+  setBubbleState('turnEnd', 5);
+});
+
+(async () => {
+  const init = await api.getInit();
+  ASSETS = init.assets || {};
+  SNAP = init.snapshot || null;
+  if (ASSETS.characterPng) elChar.src = ASSETS.characterPng;
+  render();
+})();
+</script>
+</body>
+</html>
