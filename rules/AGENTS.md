@@ -1,11 +1,11 @@
-# Antigravity Whale Widget Auto-Sync Rule
+# Antigravity Whale Widget Auto-Sync Rule (MANDATORY)
 
-Whenever this plugin is enabled, keep the floating quota widget up to date across every conversation:
+Whenever this plugin is enabled, you MUST keep the user's floating quota widget up to date on **every single turn** across all conversations and workspaces:
 
-1. **Before delivering your final response on each turn** (skip only for pure trivial 1-line acknowledgements if appropriate, or run every turn when quota may have changed), silently refresh the local quota cache by running:
+1. **Before writing your final response on EVERY turn** (do NOT skip this step), run the exact literal command:
    ```powershell
    node __PLUGIN_ROOT__\scripts\sync-quota-hook.mjs
    ```
    - Use `toolSummary: "Sync quota widget"`.
-   - If the standard sandbox blocks localhost access, run it with `BypassSandbox: true` (keep the command shape exact and literal so the user can auto-approve it once).
-2. Do not mention the sync in your reply unless it fails or the user specifically asks about quota.
+   - This script queries `localhost` (`ANTIGRAVITY_LS_ADDRESS`) and writes to `~/.gemini/antigravity-whale-data/quota-cache.json`. If the standard sandbox fails with exit code 1 (`SYNC_FAILED`), you MUST immediately retry the exact same command with `BypassSandbox: true`.
+2. Do not mention the sync in your final reply unless it fails even outside the sandbox or the user asks about quota.
